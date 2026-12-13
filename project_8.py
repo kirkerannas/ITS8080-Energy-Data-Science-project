@@ -17,23 +17,19 @@ pd.set_option("display.precision", 3)
 
 print("Ready to analyse electricity demand data")
 
-# Load the dataset
 raw = pd.read_csv("261972_training.csv")
 
-# TODO 1: Rename columns
 df = raw.rename(columns={
     "timestamp": "datetime",
     "Demand": "electricity"
 })
 
-# TODO 2: Convert datetime and electricity to correct types
 df["datetime"] = pd.to_datetime(df["datetime"], utc=True, errors="coerce")
 df["electricity"] = pd.to_numeric(df["electricity"], errors="coerce")
 
 df = df.dropna(subset=["datetime", "electricity"])
 df = df.sort_values("datetime").drop_duplicates(subset="datetime")
 
-# TODO 3: Use datetime index, select electricity and make hourly frequency explicit
 y = df.set_index("datetime")["electricity"].asfreq("h")
 
 print(y.head())
@@ -41,7 +37,6 @@ print("Observations:", len(y))
 print("Period:", y.index.min(), "to", y.index.max())
 print("Missing hours:", y.isna().sum())
 
-# Fill the missing hourly observation
 y = y.interpolate(method="time")
 
 print("Missing hours after interpolation:", y.isna().sum())
@@ -49,7 +44,6 @@ print("Missing hours after interpolation:", y.isna().sum())
 assert y.notna().all(), "Inspect missing hours before modeling"
 assert y.index.is_monotonic_increasing
 
-# Select the historical period used for model development
 series = y.loc["2013-07-01":"2014-03-02"].copy()
 
 assert len(series) >= 40, "The selected window should contain several observations"
@@ -80,7 +74,6 @@ print(pd.DataFrame([
 ]).to_string(index=False))
 
 
-# TODO: Get the p-value for the original series
 p_original = adfuller(series, autolag="AIC")[1]
 
 print("p-value:", p_original)
@@ -110,7 +103,6 @@ lag4_corr = series.autocorr(lag=4)
 print("Original lag-4 autocorrelation:", round(lag4_corr, 3))
 
 
-# Interactive comparison of transformations
 try:
     from ipywidgets import interact, Dropdown, IntSlider
 
@@ -162,7 +154,6 @@ fits = {}
 
 for name, order in candidate_orders.items():
 
-    # Create and fit the model using the training series
     model = SARIMAX(
         series,
         order=order,
@@ -187,7 +178,6 @@ for name, order in candidate_orders.items():
     )
 
 
-# Compare the two fitted models
 comparison = pd.DataFrame({
     "AIC": {
         name: result.aic for name, result in fits.items()
@@ -208,7 +198,6 @@ best_fit = fits[best_name]
 print("\nSelected model based on AIC:", best_name)
 
 
-# Display the summary of each model
 for name, result in fits.items():
     print(f"\n--- {name} summary ---")
     print(result.summary())
@@ -231,7 +220,7 @@ assert train.index.is_monotonic_increasing
 assert validation.index.is_monotonic_increasing
 
 
-# 2. Define evaluation metrics
+# Define evaluation metrics
 def evaluate(actual, predicted):
 
     actual = pd.Series(actual)
@@ -246,12 +235,10 @@ def evaluate(actual, predicted):
         "NRMSE (%)": nrmse
     }
 
-
-# Store all results in one dictionary
 scores = {}
 
 
-# 3. In-sample evaluation
+# In-sample evaluation
 for name, result in fits.items():
 
     fitted = pd.Series(
@@ -259,7 +246,6 @@ for name, result in fits.items():
         index=train.index
     )
 
-    # Exclude initial observations affected by model initialization
     burn = int(result.loglikelihood_burn)
 
     actual_in = train.iloc[burn:]
@@ -270,7 +256,7 @@ for name, result in fits.items():
         predicted_in
     )
 
-# 4. Walk-forward evaluation
+# Walk-forward evaluation
 
 for name, fitted_model in fits.items():
 
@@ -279,13 +265,11 @@ for name, fitted_model in fits.items():
 
     for timestamp in validation.index:
 
-        # Forecast the next hour
         forecast = current_model.get_forecast(steps=1)
         prediction = forecast.predicted_mean.iloc[0]
 
         predictions.append(prediction)
 
-        # Add the actual observation as a Series
         actual_value = validation.loc[timestamp]
 
         new_observation = pd.Series(
@@ -294,7 +278,6 @@ for name, fitted_model in fits.items():
             name="electricity"
         )
 
-        # Update the model with the new observation
         current_model = current_model.append(
             new_observation,
             refit=False
@@ -317,15 +300,13 @@ for name, fitted_model in fits.items():
     )
 
 
-# 5. Task 7 baseline models
+# Task 7 baseline models
 
 # Naive baseline: previous hour
 naive = y.shift(1).loc[validation.index]
 
-# Seasonal naive baseline: same hour on the previous day
 seasonal_naive = y.shift(24).loc[validation.index]
 
-# Moving average baseline: average of the previous 24 hours
 moving_average = (
     y.shift(1)
     .rolling(window=24)
@@ -344,13 +325,12 @@ scores["Moving average - 24 hours"] = evaluate(
 )
 
 
-# 6. Display one comparison table
+# Display one comparison table
 scoreboard = pd.DataFrame(scores).T
 
 print("\nExercise 4: Model performance comparison")
 print(scoreboard.round(3).to_string())
 
-# Identify the best walk-forward model
 walk_forward_rows = [
     row for row in scoreboard.index
     if "Walk-forward" in row
@@ -380,14 +360,12 @@ print(
 #     Exercise 6
 # ======================
 
-# Prepare training data
 train = train.asfreq("h")
 validation = validation.asfreq("h")
 
 train_exog = train.shift(1).dropna().to_frame("lag1")
 train_aligned = train.loc[train_exog.index]
 
-# Check the index
 print(type(train_aligned.index))
 print(train_aligned.index)
 print(train_aligned.index.freq)
@@ -418,7 +396,7 @@ exog_model = SARIMAX(
 
 
 
-# 4. Rolling one-hour-ahead walk-forward forecasts
+# Rolling one-hour-ahead walk-forward forecasts
 
 def walk_forward(model, validation_values, validation_features=None):
     current_model = model
@@ -438,7 +416,6 @@ def walk_forward(model, validation_values, validation_features=None):
 
         predictions.append(float(forecast_result.predicted_mean.iloc[0]))
 
-        # Add the actual observation using its original timestamp
         actual = validation_values.iloc[i]
         new_observation = pd.Series(
             [actual],
@@ -458,7 +435,7 @@ def walk_forward(model, validation_values, validation_features=None):
 
 
 
-# 5. Generate forecasts
+# Generate forecasts
 
 base_forecast = walk_forward(
     base_model,
