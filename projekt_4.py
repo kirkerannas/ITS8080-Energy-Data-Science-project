@@ -1,30 +1,25 @@
-#===========
-#Ülesanne 1
-#===========
+#==============
+#  Exercise 1
+#==============
 
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-# Load the dataset
 df = pd.read_csv("261972_training.csv")
-
-# Convert timestamp to datetime
 df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
 df = df.sort_values("timestamp")
 
-# Variables and units
 variables = {
     "Demand": ("Demand", "Demand (kW)"),
     "Price": ("Price", "Price (Euro/kWh)"),
     "PV generation": ("pv", "PV generation (kW)")
 }
 
-# Create single continuous time-series plots spanning all months
+# Single continuous time-series plots spanning all months
 for title, (column, unit) in variables.items():
     fig, ax = plt.subplots(figsize=(14, 4))
 
-    # Hourly observations across the entire dataset
     ax.plot(
         df["timestamp"],
         df[column],
@@ -37,7 +32,6 @@ for title, (column, unit) in variables.items():
     ax.set_xlabel("Date")
     ax.set_ylabel(unit)
     
-    # Configure x-axis to display ticks for every month
     ax.xaxis.set_major_locator(mdates.MonthLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
 
@@ -56,8 +50,6 @@ summary["missing"] = df[columns].isna().sum()
 summary = summary.rename(
     columns={"50%": "median"}
 )
-
-# Add variable names with units
 summary.index = [
     "Demand (kW)",
     "Price (Euro/kWh)",
@@ -68,7 +60,7 @@ print(summary.round(3))
 
 
 #===========
-#Ülesanne 2
+#Exercise 2
 #===========
 
 # 1st plot: Daily average of demand and PV (kW)
@@ -96,9 +88,6 @@ plt.show()
 #2nd plot: temperature vs demand
 
 import seaborn as sns
-
-
-# Daily averages from the hourly data
 
 ee = df.groupby("date")[["Demand", "Temperature"]].mean().reset_index()
 ee = ee.rename(columns={"Demand": "demand_kw", "Temperature": "temperature_c"})
@@ -131,11 +120,10 @@ plt.savefig("demand_vs_temperature.png", dpi=150, bbox_inches="tight")
 plt.show()
 
 #==============
-#  Ülesanne 4
+#  Exercise 4
 #==============
 
-#1
-# Daily average pressure (hPa)
+#1: Daily average pressure (hPa)
 df["date"] = df["timestamp"].dt.date
 daily = df.groupby("date")[["Pressure (hPa)"]].mean().reset_index()
 daily = daily.rename(columns={"Pressure (hPa)": "Pressure"})
@@ -157,8 +145,7 @@ plt.tight_layout()
 plt.savefig("pressure.png", dpi=150, bbox_inches="tight")
 plt.show()
 
-#2
-# Daily average pressure (hPa)
+#2: Daily average pressure (hPa)
 
 fig, ax = plt.subplots(figsize=(10, 5))
 
