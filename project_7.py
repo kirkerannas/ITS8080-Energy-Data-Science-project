@@ -72,10 +72,7 @@ def calculate_metrics(y_true, y_pred):
     }
 
 
-# 5. Walk-forward validation
-# Use the last 7 days of the validation period.
-# One fold = one day.
-
+# Walk-forward validation
 fold_dates = pd.date_range(
     start="2014-04-28",
     end="2014-05-04",
@@ -89,8 +86,6 @@ for day in fold_dates:
 
     next_day = day + pd.Timedelta(days=1)
 
-    # Expanding training window:
-    # All observations before the current day
     fold_train = df[df["timestamp"] < day]
 
     # Predict only the current day
@@ -105,14 +100,10 @@ for day in fold_dates:
     X_val = fold_val[features]
     y_val = fold_val[target]
 
-    # Train model
     model = LinearRegression()
     model.fit(X_train, y_train)
 
-    # Make predictions
     predictions = model.predict(X_val)
-
-    # Calculate metrics
     scores = calculate_metrics(y_val, predictions)
 
     fold_results.append({
@@ -120,8 +111,6 @@ for day in fold_dates:
         **scores
     })
 
-
-# Displaying daily validation results
 fold_results = pd.DataFrame(fold_results)
 
 print("\nWALK-FORWARD VALIDATION RESULTS")
@@ -161,7 +150,6 @@ display(
 
 
 # daily validation performance
-
 fold_results.plot(
     x="Date",
     y="MAE",
@@ -251,7 +239,6 @@ baselines = {
     "Moving average (24h)": "moving_average_24h"
 }
 
-# Validation evaluation
 validation_results = []
 
 for name, column in baselines.items():
@@ -283,14 +270,12 @@ for name, column in baselines.items():
 
 test_results = pd.DataFrame(test_results)
 
-# Display results
 print("\nVALIDATION RESULTS")
 print(validation_results.round(4).to_string(index=False))
 
 print("\nFINAL TEST RESULTS")
 print(test_results.round(4).to_string(index=False))
 
-# Plot one test week (first week testing)
 START_WEEK = "2014-05-05"
 
 week_start = pd.Timestamp(START_WEEK, tz="UTC")
@@ -303,7 +288,6 @@ week = test.loc[
 
 if not week.empty:
 
-    # Convert index to timezone-naive dates for Matplotlib
     dates = week.index.tz_convert("UTC").tz_localize(None)
 
     fig, ax = plt.subplots(figsize=(16, 7))
@@ -318,7 +302,6 @@ if not week.empty:
     ax.set_xlabel("Date")
     ax.set_ylabel("Electricity demand (kW)")
 
-    # Show one date every two days
     ax.xaxis.set_major_locator(mdates.DayLocator(interval=1))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m.%Y"))
     ax.xaxis.set_minor_locator(NullLocator())
@@ -344,11 +327,9 @@ else:
 #       Exercise 4
 #==========================
 
-# Actual demand and seasonal naive forecasts
 actual = test["Demand"].to_numpy()
 forecast = test["lag_24"].to_numpy()
 
-# Remove missing values
 mask = np.isfinite(actual) & np.isfinite(forecast)
 actual = actual[mask]
 forecast = forecast[mask]
