@@ -1,13 +1,12 @@
-#2.1
+#================================
+#      Exercise 1
+#================================
 import pandas as pd
 import plotly.subplots as sp
 import plotly.graph_objects as go
 from statsmodels.tsa.seasonal import seasonal_decompose
 
-# Load the dataset
 demand = pd.read_csv("261972_training.csv")
-
-# Prepare the time series
 demand["timestamp"] = pd.to_datetime(
     demand["timestamp"], utc=True
 )
@@ -23,7 +22,6 @@ daily_decomposition = seasonal_decompose(
     period=24
 )
 
-# Create four subplots
 fig = sp.make_subplots(
     rows=4,
     cols=1,
@@ -37,7 +35,7 @@ fig = sp.make_subplots(
     vertical_spacing=0.06
 )
 
-# Observed demand (kW)
+# Demand
 fig.add_trace(
     go.Scatter(
         x=demand.index,
@@ -47,7 +45,7 @@ fig.add_trace(
     row=1, col=1
 )
 
-# Trend (kW)
+# Trend
 fig.add_trace(
     go.Scatter(
         x=demand.index,
@@ -57,7 +55,7 @@ fig.add_trace(
     row=2, col=1
 )
 
-# Seasonal component (kW)
+# Seasonal component
 fig.add_trace(
     go.Scatter(
         x=demand.index,
@@ -67,7 +65,7 @@ fig.add_trace(
     row=3, col=1
 )
 
-# Residual component (kW)
+# Residual component
 fig.add_trace(
     go.Scatter(
         x=demand.index,
@@ -77,13 +75,10 @@ fig.add_trace(
     row=4, col=1
 )
 
-# Label the axes
 fig.update_yaxes(title_text="Demand (kW)", row=1, col=1)
 fig.update_yaxes(title_text="kW", row=2, col=1)
 fig.update_yaxes(title_text="kW", row=3, col=1)
 fig.update_yaxes(title_text="kW", row=4, col=1)
-
-# Format the figure
 fig.update_layout(
     title="Additive decomposition with period = 24",
     height=850,
@@ -95,17 +90,16 @@ fig.update_xaxes(title_text="Time", row=4, col=1)
 fig.show()
 
 
-#2.3
+#===================
+#   Exercise 3
+#===================
 
 import matplotlib.pyplot as plt
-
-
-# Calculate average demand for each hour
 average_day = demand.groupby(
     demand.index.hour
 )["Demand"].mean()
 
-# Plot the typical daily profile
+# Typical daily profile
 average_day.plot(
     title="Average daily demand profile",
     xlabel="Hour of day",
@@ -120,14 +114,10 @@ plt.tight_layout()
 plt.show()
 
 
-
-# Identify the hour and type of day
 demand["hour"] = demand.index.hour
 demand["day_type"] = demand.index.dayofweek.map(
     lambda day: "Weekday" if day < 5 else "Weekend"
 )
-
-# Calculate average hourly demand by day type
 profiles = demand.groupby(
     ["day_type", "hour"]
 )["Demand"].mean().unstack(level=0)
