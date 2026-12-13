@@ -7,20 +7,14 @@
 import pandas as pd
 import numpy as np
 
-# 1. Load the provided CSV dataset
 file_path = r"261972_training.csv"
 
 df = pd.read_csv(file_path)
-
-# 2. Convert timestamp to datetime and set it as the index
 df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
 df["timestamp"] = df["timestamp"].dt.tz_convert("Europe/Tallinn")
 df = df.set_index("timestamp").sort_index()
-
-# 3. Select the three PV module variables
 pv_cols = ["pv_mod1", "pv_mod2", "pv_mod3"]
 
-# 4. Check missing values
 missing_summary = pd.DataFrame({
     "missing_count": df[pv_cols].isna().sum(),
     "missing_percent": (100 * df[pv_cols].isna().mean()).round(2)
@@ -32,14 +26,11 @@ print(missing_summary)
 print("\nNot a Number (NaN) values currently visible:")
 print(df[pv_cols].isna().sum().to_frame("NaN count"))
 
-# 5. Check negative values
 print("\nNegative values in PV variables:")
 print((df[pv_cols] < 0).sum())
 
-# 6. Check duplicate timestamps
 print("\nDuplicate timestamps:", df.index.duplicated().sum())
 
-# 7. Identify missing hourly timestamps
 expected_index = pd.date_range(
     start=df.index.min(),
     end=df.index.max(),
@@ -51,7 +42,6 @@ missing_timestamps = expected_index.difference(df.index)
 print("\nMissing timestamps:", len(missing_timestamps))
 print(missing_timestamps)
 
-# 8. Identify potential outliers using the IQR method
 print("\nPotential outliers (IQR method):")
 
 for col in pv_cols:
@@ -73,7 +63,6 @@ for col in pv_cols:
         f"({100 * len(outliers) / len(values):.2f}%)"
     )
 
-# 9. Check whether PV modules contain identical values
 complete_pv = df[pv_cols].dropna()
 
 print("\nCorrelation between PV variables:")
@@ -90,15 +79,12 @@ print(
 
 import matplotlib.pyplot as plt
 
-# ------------------------------------------------------------------
-# Load
-# ------------------------------------------------------------------
-PATH = "261972_training.csv"      # put the CSV next to this script, or give the full path
+PATH = "261972_training.csv"     
 df = pd.read_csv(PATH, parse_dates=["timestamp"]).set_index("timestamp")
 df["irr"] = df["direct_radiation (W/m²)"] + df["diffuse_radiation (W/m²)"]
 df["hour"], df["month"] = df.index.hour, df.index.month
 df["date"] = df.index.tz_localize(None).normalize()
-t = df.index.tz_localize(None)                       # naive timestamps for plotting
+t = df.index.tz_localize(None)                       
 
 cols = ["pv_mod1", "pv_mod2", "pv_mod3"]
 colors = {"pv_mod1": "#1f77b4", "pv_mod2": "#d62728", "pv_mod3": "#2ca02c"}
@@ -110,9 +96,7 @@ def finish(fig, name):
     fig.savefig(name, dpi=130)
     plt.show()
 
-# ------------------------------------------------------------------
-# Fig 1. Hours missing per month
-# ------------------------------------------------------------------
+# 1. Hours missing per month
 monthly = miss.groupby(t.to_period("M")).mean() * 100
 monthly.index = monthly.index.strftime("%Y-%m")
 
@@ -125,9 +109,7 @@ ax.tick_params(axis="x", rotation=45)
 fig.tight_layout()
 plt.show()
 
-# ------------------------------------------------------------------
-# Fig 2. Missing rate by hour of day (with mean irradiance for context)
-# ------------------------------------------------------------------
+# 2. Missing rate by hour of day (with mean irradiance for context)
 df["hour"] = df.index.hour + 1
 hours = range(1, 25)
 fig, ax = plt.subplots(figsize=(10, 4.5))
@@ -146,9 +128,7 @@ ax.legend(loc="upper left")
 fig.tight_layout()
 plt.show()
 
-# ------------------------------------------------------------------
-# Fig 3. Same test inside irradiance deciles (removes the weather effect)
-# ------------------------------------------------------------------
+# 3. Same test inside irradiance deciles (removes the weather effect)
 
 df["irr_dec"] = pd.qcut(df["irr"], 10, labels=False, duplicates="drop") + 1
 fig, axes = plt.subplots(1, 3, figsize=(14, 4), sharey=True)
@@ -165,9 +145,7 @@ axes[0].set_ylabel("Mean true PV"); axes[0].legend()
 fig.suptitle("True PV in missing vs observed rows, within irradiance deciles")
 plt.show()
 
-# ------------------------------------------------------------------
-# Fig 4. pv_mod3: daily number of missing hours vs daily mean temperature
-# ------------------------------------------------------------------
+# 4. pv_mod3: daily number of missing hours vs daily mean temperature
 daily = df.groupby("date").agg(miss3=("pv_mod3", lambda s: s.isna().sum()), temp=("Temperature", "mean"))
 fig, ax = plt.subplots(figsize=(12, 4.5))
 ax.bar(daily.index, daily["miss3"], color=colors["pv_mod3"], width=1.0, label="pv_mod3 missing hours per day")
@@ -186,7 +164,6 @@ plt.show()
 
 target = "pv_mod1"
 
-# Preserve the cleaned original dataset
 df_original = df.copy()
 
 print("Original dataset shape:", df_original.shape)
@@ -197,9 +174,7 @@ print(
 )
 
 
-# ---------------------------------------------------
 # Method 1: Deletion
-# ---------------------------------------------------
 
 df_deletion = df_original.dropna(subset=[target]).copy()
 
@@ -210,9 +185,7 @@ print("Rows deleted:", len(df_original) - len(df_deletion))
 print("Remaining missing values:", df_deletion[target].isna().sum())
 
 
-# ------------------------------------------------------------
 # Method 2: Univariate
-# ------------------------------------------------------------
 
 df_median = df_original.copy()
 
@@ -226,9 +199,7 @@ print("Missing values before:", df_original[target].isna().sum())
 print("Missing values after:", df_median[target].isna().sum())
 
 
-# ------------------------------------------------------------
 # Method 3: Multivariate imputation
-# ------------------------------------------------------------
 
 df_knn = df_original.copy()
 
@@ -283,8 +254,6 @@ if X.shape[1] == 0:
 
 
 # Manual standardisation
-# ------------------------------------------------------------
-
 means = X.mean()
 stds = X.std().replace(0, 1)
 
@@ -296,8 +265,7 @@ reference_X = X_scaled.loc[observed_mask]
 reference_y = knn_data.loc[observed_mask, target]
 
 
-# Find the five nearest neighbours for each missing row
-# ------------------------------------------------------------
+# Five nearest neighbours for each missing row
 
 k = 5
 
@@ -338,7 +306,7 @@ print("Missing values after:", df_knn[target].isna().sum())
 #      Exercise 2
 #=========================
 
-# Compare imputation methods: Numerical summary
+# Comparing imputation methods: Numerical summary
 
 comparison = {
     "Observed values": df_original[target].dropna(),
@@ -372,7 +340,6 @@ print("\nNUMERICAL COMPARISON OF IMPUTATION METHODS")
 print("=" * 75)
 print(summary_table.to_string())
 
-# Display table as a separate figure
 fig, ax = plt.subplots(figsize=(15, 2.5))
 
 ax.axis("off")
@@ -386,12 +353,10 @@ table = ax.table(
     loc="center"
 )
 
-# Format table
 table.auto_set_font_size(False)
 table.set_fontsize(10)
 table.scale(1.15, 1.8)
 
-# Style header
 for (row, col), cell in table.get_celld().items():
     if row == 0:
         cell.set_text_props(weight="bold")
