@@ -8,16 +8,12 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import seaborn as sns
 
-# Visualization settings
 sns.set_theme(style="whitegrid")
 plt.rcParams["figure.figsize"] = (12, 5)
 
 df = pd.read_csv("261972_training.csv")
-
-# Timestamp to datetime
 df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
 
-# Sorting by date
 df = df.sort_values("timestamp")
 
 correlation = df.select_dtypes(
@@ -27,8 +23,6 @@ correlation = df.select_dtypes(
 
 
 #Graph 1. Demand and temperature
-
-# Calculate daily averages
 daily_data = (
     df.set_index("timestamp")
       [["Demand", "Temperature"]]
@@ -48,7 +42,6 @@ ax1.xaxis.set_major_locator(
 
 plt.xticks(rotation=45)
 
-# Electricity demand
 ax1.plot(
     daily_data.index,
     daily_data["Demand"],
@@ -61,7 +54,6 @@ ax1.set_xlabel("Date")
 ax1.set_ylabel("Demand (kW)")
 ax1.set_title("Monthly electricity demand and temperature")
 
-# Temperature
 ax2 = ax1.twinx()
 ax2.plot(
     daily_data.index,
@@ -117,7 +109,6 @@ plt.tight_layout()
 plt.show()
 
 
-#making stastics
 #Demand statistics
 
 print("\n Electricity demand statistics")
@@ -190,7 +181,6 @@ except ImportError:
 
 numeric_cols = df.select_dtypes(include=np.number).columns
 
-# Identifying variables requiring transformation
 skewness_before = df[numeric_cols].skew()
 
 columns_to_transform = skewness_before[
@@ -218,7 +208,6 @@ for col in columns_to_transform:
     lambdas[col] = lam
 
 
-# Comparing skewness before and after
 comparison = pd.DataFrame({
     "Original skewness": skewness_before[columns_to_transform],
     "Transformed skewness": [
@@ -231,7 +220,7 @@ print("\nSkewness comparison:")
 display(comparison.round(3))
 
 
-# displaying distributions
+# Displaying distributions
 def show_transform(column, kind="raw"):
 
     if kind == "raw":
